@@ -7,7 +7,7 @@
 # поэтому до транзакции ставится openssl3-compat, а после — возвращается (обновление openssl удаляет .so.3).
 # Запуск:   nohup setsid bash /root/upgrade-online.sh > /root/upgrade.log 2>&1 &
 set -u
-: "${REPO_URL:?базовый адрес локального зеркала, например http://192.168.1.10:8000/armv7h}"
+: "${REPO_URL:?базовый адрес локального зеркала, например http://192.0.2.1:8000/armv7h}"
 C=/etc/pacman-local.conf          # копия /etc/pacman.conf с Server = $REPO_URL/$repo
 COMPAT=/var/cache/pacman/pkg/openssl3-compat-3.4.0-1-armv7h.pkg.tar.zst
 TARGETS="$(tr '\n' ' ' < /root/targets.txt)"

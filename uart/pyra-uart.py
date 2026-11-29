@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Консоль Pyra через UART: мост FT232R на Pyra → /dev/ttyUSB0 на lian, 115200 8N1.
+"""Консоль Pyra через UART: мост FT232R на Pyra → /dev/ttyUSB0 на машине сборки, 115200 8N1.
 
     pyra-uart.py peek [-t СЕК]              послать Enter и показать, что отвечает консоль
     pyra-uart.py run 'команда' ['команда'…] войти root и выполнить команды; вывод — на stdout
