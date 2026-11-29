@@ -82,6 +82,9 @@ lint:
 		-e SC2034,SC2148,SC1091 $(wildcard build/*.sh test/qemu/*.sh device/*.sh build.sh)
 	python3 -m compileall -q build tools uart test/qemu test/input
 	WIFI_SSID=lint WIFI_PSK=lint python3 tools/render-overlay.py --check
+	@# systemd заменяет в Exec*= спецификаторы %N сам: незакэскейпленный — ошибка (нужно %%N)
+	@if grep -nE '^Exec[A-Za-z]*=.*(^|[^%])%[a-zA-Z]' overlay/etc/systemd/system/*.service; then \
+		echo "!! в юните незакэскейпленный %N — systemd подставит его сам"; exit 1; fi
 
 # After `make image`: inputs against the lock, images against out/SHA256SUMS, and the file trees
 # and content checksums of this build against the committed manifests/ (refresh them with

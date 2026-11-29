@@ -8,8 +8,9 @@ copied onto the device as is.
 overlay/etc/X11/xorg.conf.d/10-pyra.conf          X on the framebuffer device (omapdrm with the TILER rotation)
 overlay/etc/systemd/logind.conf.d/pyra.conf       lid switch ignored: suspend hangs on this kernel
 overlay/etc/systemd/system/pyra-*.service         charger input limit, modem on/off, Wi-Fi, clock
-overlay/etc/systemd/system/pyrainput.service      the input daemon: nubs as a mouse (funkeymonkey + pyrainput;
-                                                  the packages come from `make packages`)
+overlay/etc/systemd/system/pyrainput.service      the input daemon as in PyraOS: nubs as a mouse, the Fn layer of
+                                                  the keyboard, a gamepad (funkeymonkey + pyrainput; the packages
+                                                  come from `make packages`)
 overlay/etc/pyrainput.cfg                         what the nubs do, speed and dead zones (`systemctl reload pyrainput`)
 overlay/etc/wpa_supplicant/wpa_supplicant-wlan0.conf.tmpl   Wi-Fi (rendered from secrets)
 overlay/usr/local/sbin/                           helper scripts used by the services

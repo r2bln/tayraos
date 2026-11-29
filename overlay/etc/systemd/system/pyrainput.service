@@ -1,23 +1,20 @@
 [Unit]
-Description=Pyra: набы как мышь (funkeymonkey + pyrainput) — левый двигает курсор, правый щёлкает и крутит колесо
+Description=Pyra: система ввода (funkeymonkey + pyrainput) — набы как мышь, слой Fn, геймпад
 Documentation=https://dev.pyra-handheld.com/packages/funkeymonkey-pyrainput
 
 [Service]
 Type=simple
-# Демон находит устройства ввода по именам один раз при старте, поэтому ждём оба наба.
-# -g: набы захватываются (EVIOCGRAB) — их событиями владеет только демон, наружу выходит виртуальная
-#     «pyraInput Mouse» (и виртуальные клавиатура с геймпадом, пока пустые).
-# -r 0,1: роли в порядке -m — левый набор, правый. Что делает каждый — /etc/pyrainput.cfg
-# (перечитать: systemctl reload pyrainput).
-# Клавиатура tca8418 и игровые кнопки в PyraOS тоже идут через pyrainput (роли 2 и 3:
-# -r 0,1,2,3 -m tca8418 -m pyra-game-buttons). Здесь это не включено: ядро 5.6.19 отдаёт им другие
-# коды клавиш, чем ждёт pyrainput (в его карте pyraKeyMap.cpp совпадают только ESC, END, Q, W), так что
-# демон мог бы только пропускать их насквозь. С ядром, у которого карта клавиш как в PyraOS,
-# устройство нужно добавить в ExecStart и в ожидание выше.
-# (кавычки в именах заменены точками: внутри '…' юнита экранирование \" не годится — systemd снимает
-# его раньше, чем строку увидит shell)
-ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do n=$(grep -cE "^N: Name=.nub[01].$" /proc/bus/input/devices); [ "$n" -ge 2 ] && exit 0; sleep 1; done; echo "набов нет: $n из 2" >&2; exit 1'
-ExecStart=/usr/bin/funkeymonkey -g -p /usr/lib/funkeymonkey/libpyrainput.so -r 0,1 -m nub0 -m nub1 -X config=/etc/pyrainput.cfg
+# Демон находит устройства ввода по именам один раз при старте, поэтому ждём все четыре.
+# -g: исходные устройства захватываются (EVIOCGRAB) — событиями владеет только демон, наружу выходят
+#     виртуальные «pyraInput keyboard», «pyraInput Mouse», «pyraInput Gamepad». Так устроена и PyraOS:
+#     клавиши без Fn проходят как есть, с Fn (верхняя левая плечевая кнопка) — кодами слоя Fn, которые
+#     разбирает раскладка xkb «pyra»; щелчки набов и кнопки идут ещё и на геймпад.
+# -r 0,1,2,3: роли в порядке -m — левый набор, правый, клавиатура, кнопки. Что делает каждый набор —
+# /etc/pyrainput.cfg (перечитать: systemctl reload pyrainput).
+# Кавычки в именах заменены точками: внутри '…' юнита экранирование \" не годится — systemd снимает
+# его раньше, чем строку увидит shell.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do n=$(grep -cE "^N: Name=.(nub0|nub1|tca8418|pyra-game-buttons).$" /proc/bus/input/devices); [ "$n" -ge 4 ] && exit 0; sleep 1; done; echo "устройств ввода Pyra нет: $n из 4" >&2; exit 1'
+ExecStart=/usr/bin/funkeymonkey -g -p /usr/lib/funkeymonkey/libpyrainput.so -r 0,1,2,3 -m nub0 -m nub1 -m tca8418 -m pyra-game-buttons -X config=/etc/pyrainput.cfg
 ExecReload=/bin/kill -USR1 $MAINPID
 Restart=on-failure
 RestartSec=2

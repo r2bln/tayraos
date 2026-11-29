@@ -23,10 +23,12 @@ What works today (2026-11-29, tested on a Pyra with the CPU board V5.3):
 - The base image builds from pinned inputs, boots from the SD card and is verified in QEMU on every change.
 - On the device: current Arch ARM packages with systemd kept at 257 (the last release line that runs on the Pyra's kernel 5.6),
   XFCE with autologin, Wi-Fi (a hidden SSID included), ssh, Bluetooth, charging from the USB cable, the modem powered on.
-- Nubs as a mouse: the Pyra input daemon (funkeymonkey + pyrainput) is built from the upstream sources, pinned by commit,
-  into Arch packages that install byte-identical on every build. Left nub moves the pointer; the right one clicks and scrolls.
+- The input system of PyraOS: its daemon (funkeymonkey + pyrainput) is built from the upstream sources, pinned by
+  commit, into Arch packages that come out byte-identical on every build. Left nub moves the pointer, the right one
+  clicks and scrolls, a nub click is a mouse button; keys pass as they are and with the shoulder button L2 (Fn) come
+  out as the Fn layer the `pyra` keyboard layout maps; the d-pad and A/B/X/Y are also a gamepad.
+  Checked on the device with emulated devices (`make test-input`, 23 checks).
 - Not done yet: the desktop stage as part of the image build (it was assembled on the device — see `device/`),
-  the keyboard layers of PyraOS (its daemon expects other key codes than the kernel 5.6.19 emits),
   audio, suspend, a kernel of our own.
 
 The full record of what was found and fixed on the way is in [docs/history](docs/history/2026-11-29-pyra-arch-report.md) (Russian).
@@ -71,7 +73,7 @@ container, packages that come out byte-identical:
 ```sh
 make packages       # out/packages/*.pkg.tar.zst: funkeymonkey, funkeymonkey-pyrainput (the input daemon)
 make install        # push them onto the running Pyra and install with pacman -U
-make test-input     # on the running Pyra: an emulated nub through the daemon to the X pointer
+make test-input     # on the running Pyra: emulated nub, keyboard and buttons through the daemon to the X server
 ```
 
 Every input is pinned by hash in `locks/` ([how to refresh](locks/README.md)). The main image has an
@@ -89,7 +91,7 @@ manifests/  file trees of the last verified build and the checksums of the built
 overlay/    the configuration of a working Pyra (display, lid, Wi-Fi, charging, modem, nubs); templates for secrets
 device/     scripts that run on the device (how the desktop was assembled on 2026-11-29)
 test/qemu/  boot tests of the finished images in QEMU
-test/input/ the input daemon on the real device: an emulated nub must move the X pointer
+test/input/ the input daemon on the real device: emulated nub, keyboard and buttons must reach the X server
 uart/       the serial console helper and its protocol test
 tools/      repository/package helpers, ssh and screenshot tools, overlay rendering
 docs/       history: the full report of the first two days

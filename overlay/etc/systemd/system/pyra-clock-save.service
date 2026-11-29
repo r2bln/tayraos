@@ -5,7 +5,8 @@ Before=shutdown.target reboot.target halt.target poweroff.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'date +%s > /var/lib/pyra-epoch'
+# %%s, а не %s: systemd подставляет спецификаторы %N сам (%s — оболочка пользователя, выходило «/bin/bash»)
+ExecStart=/bin/sh -c 'date +%%s > /var/lib/pyra-epoch'
 
 [Install]
 WantedBy=shutdown.target reboot.target halt.target poweroff.target
