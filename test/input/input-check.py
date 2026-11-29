@@ -8,13 +8,16 @@ funkeymonkey (не служба — настоящие устройства он
 реально двигается и клавиши доходят (XWarpPointer/XQueryPointer/XQueryKeymap через libX11). Код выхода
 ненулевой, если хоть одна проверка провалилась.
 
-Ожидания — из overlay/etc/pyrainput.cfg и карты клавиш pyrainput (pyraKeyMap.cpp):
-- левый набор двигает курсор, правый влево/вправо щёлкает, вверх/вниз крутит колесо; курсор стоит,
-  пока набор отклонён меньше mouse.deadzone (50);
+Чего ждать от набов, сказано в /etc/pyrainput.cfg (в Tayra OS набы поменяны местами относительно
+PyraOS — мышью управляет правый): проверка читает его и следует за ним.
+- ось в режиме mouse_x / mouse_y двигает курсор, в режиме mouse_btn даёт кнопки (в плюс — правую,
+  в минус — левую), scroll_x / scroll_y крутят колесо; курсор стоит, пока набор отклонён меньше
+  mouse.deadzone; щелчок наба — то, что задано в nubs.<сторона>.click. В ядре щелчку левого наба
+  дан код BTN_RIGHT, правому — BTN_LEFT.
+Остальное — из карты клавиш pyrainput (pyraKeyMap.cpp):
 - клавиша без Fn проходит как есть; с Fn (верхняя левая плечевая кнопка, KEY_RIGHTMETA) выходит код
   слоя Fn (Fn+1 → F1, Fn+A → KEY_QUESTION), а сам Fn наружу не проходит;
-- щелчок левым наба — левая кнопка мыши, правым — правая (в ядре коды щелчков переставлены);
-  крестовина и A/B/X/Y идут и на клавиатуру, и на виртуальный геймпад."""
+- крестовина и A/B/X/Y идут и на клавиатуру, и на виртуальный геймпад."""
 import ctypes
 import ctypes.util
 import fcntl
@@ -26,22 +29,50 @@ import sys
 import time
 
 EV_SYN, EV_KEY, EV_REL, EV_ABS = 0, 1, 2, 3
-BTN_LEFT, BTN_RIGHT, BTN_A = 0x110, 0x111, 0x130
+BTN_LEFT, BTN_RIGHT, BTN_MIDDLE = 0x110, 0x111, 0x112
+BTN_A, BTN_THUMBL, BTN_THUMBR = 0x130, 0x13a, 0x13b
 KEY_1, KEY_A, KEY_F1, KEY_QUESTION = 2, 30, 59, 214      # коды linux/input-event-codes.h
 KEY_HOME, KEY_UP, KEY_RIGHTMETA = 102, 103, 125
-REL_X, REL_Y, REL_WHEEL = 0, 1, 8
+REL_X, REL_Y, REL_HWHEEL, REL_WHEEL = 0, 1, 6, 8
 ABS_X, ABS_Y, ABS_HAT0Y = 0, 1, 0x11
 UI_DEV_CREATE, UI_DEV_DESTROY = 0x5501, 0x5502
 UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_ABSBIT = 0x40045564, 0x40045565, 0x40045567
 EVENT = struct.Struct("=IIHHi")            # struct input_event на 32-битном ARM: 16 байт
 VIRT = {"mouse": "pyraInput Mouse", "keyboard": "pyraInput keyboard", "gamepad": "pyraInput Gamepad"}
-FKM = ["/usr/bin/funkeymonkey", "-p", "/usr/lib/funkeymonkey/libpyrainput.so", "-X", "config=/etc/pyrainput.cfg"]
+CONFIG = "/etc/pyrainput.cfg"
+FKM = ["/usr/bin/funkeymonkey", "-p", "/usr/lib/funkeymonkey/libpyrainput.so", "-X", "config=" + CONFIG]
+# умолчания плагина, если в конфигурации не задано (resetSettings в settings.cpp)
+NUB_DEFAULT = {("left", "x"): ["mouse_x"], ("left", "y"): ["mouse_y"], ("left", "click"): ["mouse_left"],
+               ("right", "x"): ["mouse_btn"], ("right", "y"): ["scroll_y"], ("right", "click"): ["mouse_right"]}
+KERNEL_CLICK = {"left": BTN_RIGHT, "right": BTN_LEFT}     # в ядре коды щелчков набов переставлены
+CLICK_BUTTONS = {"mouse_left": BTN_LEFT, "mouse_right": BTN_RIGHT, "mouse_middle": BTN_MIDDLE}
+CLICK_NAME = {"mouse_left": "левая кнопка мыши", "mouse_right": "правая кнопка мыши",
+              "mouse_middle": "средняя кнопка мыши (у виртуальной мыши она не объявлена — проверка честно падает)",
+              "nub_click_left": "геймпад, BTN_THUMBL", "nub_click_right": "геймпад, BTN_THUMBR"}
+GAMEPAD_CLICK = {"nub_click_left": BTN_THUMBL, "nub_click_right": BTN_THUMBR}
 results = []
 
 
 def check(name, ok, detail=""):
     results.append(bool(ok))
     print("%s %s%s" % ("ok  " if ok else "FAIL", name, (" — " + detail) if detail else ""), flush=True)
+
+
+def load_config(path):
+    """(режимы осей и щелчков набов, мёртвые зоны) из конфигурации демона."""
+    cfg, zones = dict(NUB_DEFAULT), {"mouse.deadzone": 50, "mouse.click.deadzone": 100}
+    try:
+        lines = open(path).read().splitlines()
+    except OSError:
+        return cfg, zones
+    for line in lines:
+        m = re.match(r"\s*nubs\.(left|right)\.(x|y|click)\s*=\s*(.+?)\s*$", line)
+        if m:
+            cfg[(m.group(1), m.group(2))] = m.group(3).split()
+        m = re.match(r"\s*(mouse\.deadzone|mouse\.click\.deadzone)\s*=\s*(-?\d+)", line)
+        if m:
+            zones[m.group(1)] = int(m.group(2))
+    return cfg, zones
 
 
 def devices():
@@ -107,6 +138,10 @@ def collect(fd, seconds):
 
 def evs(events, etype, code):
     return [v for t, c, v in events if (t, c) == (etype, code)]
+
+
+def same_sign(values):
+    return bool(values) and (min(values) > 0 or max(values) < 0)
 
 
 def session_x():
@@ -221,9 +256,64 @@ def stop(proc, fd):
         os.close(f)
 
 
+def set_axis(nub, mouse, axis, value, drain_first=True):
+    """Отклонить тестовый набор и (drain_first) отбросить события, отправленные по прежнему
+    положению: демон шлёт по событию каждые 16 мс, и накопившееся до переключения в зачёт не идёт.
+    Нажатия кнопок приходят одним событием — после них буфер не очищается."""
+    emit(nub, EV_ABS, axis, value)
+    time.sleep(0.04)
+    while drain_first and drain(mouse):
+        pass
+
+
+def axis_checks(nub, mouse, what, axis, mode, far):
+    """Проверки одного режима оси наба (what — «левый»/«правый»): ось отклоняется на ±far.
+    Возвращает True, если ось двигает курсор."""
+    title = "%s набор, ось %s = %s" % (what, "x" if axis == ABS_X else "y", mode)
+    if mode in ("mouse_x", "mouse_y"):
+        rel, other = (REL_X, REL_Y) if mode == "mouse_x" else (REL_Y, REL_X)
+        for sign, word in ((far, "в плюс"), (-far, "в минус")):
+            set_axis(nub, mouse, axis, sign)
+            e = collect(mouse, 0.25)
+            v, o = evs(e, EV_REL, rel), evs(e, EV_REL, other)
+            check("%s: отклонение %s → REL_%s %s 0" % (title, word, "X" if rel == REL_X else "Y", ">" if sign > 0 else "<"),
+                  v and (min(v) > 0 if sign > 0 else max(v) < 0) and not o,
+                  "%d событий, значения %s" % (len(v), sorted(set(v))[:4]))
+        set_axis(nub, mouse, axis, 0)
+        return True
+    if mode == "mouse_btn":
+        for sign, button, word in ((far, BTN_RIGHT, "плюс"), (-far, BTN_LEFT, "минус")):
+            name = "правая" if button == BTN_RIGHT else "левая"
+            set_axis(nub, mouse, axis, sign, drain_first=False)
+            check("%s: отклонение в %s → %s кнопка нажата" % (title, word, name),
+                  evs(collect(mouse, 0.2), EV_KEY, button) == [1])
+            set_axis(nub, mouse, axis, 0, drain_first=False)
+            check("%s: набор отпущен → %s кнопка отпущена" % (title, name),
+                  evs(collect(mouse, 0.2), EV_KEY, button) == [0])
+        return False
+    if mode in ("scroll_x", "scroll_y"):
+        rel = REL_WHEEL if mode == "scroll_y" else REL_HWHEEL
+        values = []
+        for sign in (far, -far):
+            set_axis(nub, mouse, axis, sign)
+            values.append(evs(collect(mouse, 0.2), EV_REL, rel))
+            set_axis(nub, mouse, axis, 0)
+        plus, minus = values
+        check("%s: наклон в плюс и в минус крутит колесо в разные стороны" % title,
+              same_sign(plus) and same_sign(minus) and plus[0] * minus[0] < 0,
+              "в плюс %s, в минус %s" % (sorted(set(plus))[:3], sorted(set(minus))[:3]))
+        check("%s: набор в покое → колесо стоит" % title, not evs(collect(mouse, 0.25), EV_REL, rel))
+        return False
+    check("%s: режим этой проверке не известен" % title, False)
+    return False
+
+
 def main():
     help_ = subprocess.run([FKM[0], "--help"], capture_output=True, text=True)
     print("ядро %s; funkeymonkey: %s" % (os.uname().release, help_.stdout.splitlines()[0].strip() if help_.stdout else "не запускается"))
+    cfg, zones = load_config(CONFIG)
+    print("набы по конфигурации: " + "; ".join("%s.%s = %s" % (s, a, " ".join(cfg[(s, a)]))
+                                                for s in ("right", "left") for a in ("x", "y", "click")))
     lo, hi = real_nub()
     print("настоящий набор nub0: ABS_X %d..%d; тестовый — с тем же диапазоном" % (lo, hi))
     far = hi * 4 // 5                         # сильное отклонение, достижимое на настоящем набе
@@ -243,77 +333,54 @@ def main():
         print("X-сессии нет — курсор и клавиатура в X не проверяются")
 
     try:
-        # ---- левый набор (роль 0): движение курсора ----
-        proc, fd = start([(test_nub["path"], 0)])
-        mouse = fd["mouse"]
-        collect(mouse, 0.3)                                  # SYN_REPORT при создании устройства
+        # ---- набы (роли 0 и 1): чего ждать от каждого, сказано в конфигурации ----
+        for side, role in (("right", 1), ("left", 0)):
+            what = {"left": "левый", "right": "правый"}[side]
+            proc, fd = start([(test_nub["path"], role), (test_btn["path"], 3)])
+            mouse, pad = fd["mouse"], fd["gamepad"]
+            collect(mouse, 0.3)                              # SYN_REPORT при создании устройства
+            moves = False
+            for axis, name in ((ABS_X, "x"), (ABS_Y, "y")):
+                for mode in cfg[(side, name)]:
+                    moves = axis_checks(nub, mouse, what, axis, mode, far) or moves
+            if moves:
+                def mouse_rel(seconds):
+                    """События REL_X и REL_Y мыши за секунд seconds."""
+                    e = collect(mouse, seconds)
+                    return evs(e, EV_REL, REL_X), evs(e, EV_REL, REL_Y)
 
-        def set_axis(axis, value, drain_first=True):
-            """Отклонить тестовый набор и (drain_first) отбросить события, отправленные по прежнему
-            положению: демон шлёт по событию каждые 16 мс, и накопившееся до переключения в зачёт не идёт.
-            Нажатия кнопок приходят одним событием — после них буфер не очищается."""
-            emit(nub, EV_ABS, axis, value)
-            time.sleep(0.04)
-            while drain_first and drain(mouse):
-                pass
-
-        def mouse_rel(seconds):
-            """События REL_X и REL_Y мыши за секунд seconds."""
-            e = collect(mouse, seconds)
-            return evs(e, EV_REL, REL_X), evs(e, EV_REL, REL_Y)
-
-        set_axis(ABS_X, far)
-        x, y = mouse_rel(0.25)
-        check("левый набор вправо → REL_X > 0", x and min(x) > 0 and not y, "%d событий, значения %s" % (len(x), sorted(set(x))[:4]))
-        set_axis(ABS_X, -far)
-        x, y = mouse_rel(0.25)
-        check("левый набор влево → REL_X < 0", x and max(x) < 0 and not y, "%d событий" % len(x))
-        set_axis(ABS_X, 0)
-        set_axis(ABS_Y, far)
-        x, y = mouse_rel(0.25)
-        check("левый набор вниз → REL_Y > 0", y and min(y) > 0 and not x, "%d событий" % len(y))
-        set_axis(ABS_Y, 0)
-        x, y = mouse_rel(0.3)
-        check("набор в покое → курсор стоит", not x and not y, "%d событий" % (len(x) + len(y)))
-        set_axis(ABS_X, 30)                                  # меньше mouse.deadzone (50)
-        x, y = mouse_rel(0.25)
-        check("отклонение 30 < mouse.deadzone → курсор стоит", not x and not y, "%d событий" % (len(x) + len(y)))
-        if x11:
-            x11.warp(200, 300)
-            time.sleep(0.3)
-            p0 = x11.pointer()
-            emit(nub, EV_ABS, ABS_X, far)                    # вправо полсекунды
-            time.sleep(0.5)
-            emit(nub, EV_ABS, ABS_X, 0)
-            time.sleep(0.3)
-            p1 = x11.pointer()
-            check("X: левый набор двигает курсор вправо", p0 and p1 and p1[0] > p0[0] + 5, "%s → %s" % (p0, p1))
-        stop(proc, fd)
-
-        # ---- правый набор (роль 1): кнопки и колесо ----
-        proc, fd = start([(test_nub["path"], 1)])
-        mouse = fd["mouse"]
-        collect(mouse, 0.3)
-        set_axis(ABS_X, far, drain_first=False)
-        e = collect(mouse, 0.2)
-        check("правый набор вправо → правая кнопка нажата", evs(e, EV_KEY, BTN_RIGHT) == [1] and not evs(e, EV_REL, REL_X))
-        set_axis(ABS_X, 0, drain_first=False)
-        check("правый набор отпущен → правая кнопка отпущена", evs(collect(mouse, 0.2), EV_KEY, BTN_RIGHT) == [0])
-        set_axis(ABS_X, -far, drain_first=False)
-        check("правый набор влево → левая кнопка нажата", evs(collect(mouse, 0.2), EV_KEY, BTN_LEFT) == [1])
-        set_axis(ABS_X, 0)
-        collect(mouse, 0.2)
-        set_axis(ABS_Y, far)
-        w = evs(collect(mouse, 0.2), EV_REL, REL_WHEEL)
-        check("правый набор вниз → колесо вниз (REL_WHEEL < 0)", w and max(w) < 0, "%d событий" % len(w))
-        set_axis(ABS_Y, 0)
-        collect(mouse, 0.2)
-        set_axis(ABS_Y, -far)
-        w = evs(collect(mouse, 0.2), EV_REL, REL_WHEEL)
-        check("правый набор вверх → колесо вверх (REL_WHEEL > 0)", w and min(w) > 0, "%d событий" % len(w))
-        set_axis(ABS_Y, 0)
-        check("набор в покое → колесо стоит", not evs(collect(mouse, 0.25), EV_REL, REL_WHEEL))
-        stop(proc, fd)
+                set_axis(nub, mouse, ABS_Y, 0)
+                set_axis(nub, mouse, ABS_X, 0)
+                x, y = mouse_rel(0.3)
+                check("%s набор в покое → курсор стоит" % what, not x and not y, "%d событий" % (len(x) + len(y)))
+                deadzone = zones["mouse.deadzone"]
+                inside = deadzone * 3 // 5                    # 30 при мёртвой зоне 50
+                if inside > 0:
+                    set_axis(nub, mouse, ABS_X, inside)
+                    x, y = mouse_rel(0.25)
+                    check("отклонение %d < mouse.deadzone (%d) → курсор стоит" % (inside, deadzone),
+                          not x and not y, "%d событий" % (len(x) + len(y)))
+                    set_axis(nub, mouse, ABS_X, 0)
+                if "mouse_x" in cfg[(side, "x")] and x11:
+                    x11.warp(200, 300)
+                    time.sleep(0.3)
+                    p0 = x11.pointer()
+                    emit(nub, EV_ABS, ABS_X, far)             # вправо полсекунды
+                    time.sleep(0.5)
+                    emit(nub, EV_ABS, ABS_X, 0)
+                    time.sleep(0.3)
+                    p1 = x11.pointer()
+                    check("X: %s набор двигает курсор вправо" % what, p0 and p1 and p1[0] > p0[0] + 5, "%s → %s" % (p0, p1))
+            for mode in cfg[(side, "click")]:
+                key(btn, KERNEL_CLICK[side])
+                if mode in CLICK_BUTTONS:
+                    v = evs(collect(mouse, 0.2), EV_KEY, CLICK_BUTTONS[mode])
+                elif mode in GAMEPAD_CLICK:
+                    v = evs(collect(pad, 0.2), EV_KEY, GAMEPAD_CLICK[mode])
+                else:
+                    v = None
+                check("%s набор: щелчок → %s" % (what, CLICK_NAME.get(mode, mode)), v == [1, 0], str(v))
+            stop(proc, fd)
 
         # ---- клавиатура (роль 2) и кнопки (роль 3): как в PyraOS ----
         proc, fd = start([(test_nub["path"], 0), (test_kbd["path"], 2), (test_btn["path"], 3)])
@@ -335,13 +402,6 @@ def main():
         collect(vkb, 0.1)
         key(kbd, KEY_1)
         check("1 без Fn проходит как есть", evs(collect(vkb, 0.2), EV_KEY, KEY_1) == [1, 0])
-        key(btn, BTN_RIGHT)                                   # в ядре щелчку левого наба дан код BTN_RIGHT
-        e = collect(mouse, 0.2)
-        check("щелчок левым набом → левая кнопка мыши", evs(e, EV_KEY, BTN_LEFT) == [1, 0],
-              "мышь %s, клавиатура %s, геймпад %s" % (e, collect(vkb, 0.01), collect(pad, 0.01)))
-        key(btn, BTN_LEFT)
-        e = collect(mouse, 0.2)
-        check("щелчок правым набом → правая кнопка мыши", evs(e, EV_KEY, BTN_RIGHT) == [1, 0], "мышь %s" % e)
         emit(btn, EV_KEY, KEY_UP, 1)
         hat = evs(collect(pad, 0.2), EV_ABS, ABS_HAT0Y)
         emit(btn, EV_KEY, KEY_UP, 0)

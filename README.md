@@ -24,10 +24,11 @@ What works today (2026-11-29, tested on a Pyra with the CPU board V5.3):
 - On the device: current Arch ARM packages with systemd kept at 257 (the last release line that runs on the Pyra's kernel 5.6),
   XFCE with autologin, Wi-Fi (a hidden SSID included), ssh, Bluetooth, charging from the USB cable, the modem powered on.
 - The input system of PyraOS: its daemon (funkeymonkey + pyrainput) is built from the upstream sources, pinned by
-  commit, into Arch packages that come out byte-identical on every build. Left nub moves the pointer, the right one
-  clicks and scrolls, a nub click is a mouse button; keys pass as they are and with the shoulder button L2 (Fn) come
+  commit, into Arch packages that come out byte-identical on every build. The nubs are a mouse — in Tayra OS the
+  right nub moves the pointer (swapped from PyraOS in `overlay/etc/pyrainput.cfg`), the left one clicks and scrolls,
+  a nub click is a mouse button; keys pass as they are and with the shoulder button L2 (Fn) come
   out as the Fn layer the `pyra` keyboard layout maps; the d-pad and A/B/X/Y are also a gamepad.
-  Checked on the device with emulated devices (`make test-input`, 23 checks).
+  Checked on the device with emulated devices (`make test-input`, 24 checks that follow the nub configuration).
 - Not done yet: the desktop stage as part of the image build (it was assembled on the device — see `device/`),
   audio, suspend, a kernel of our own.
 

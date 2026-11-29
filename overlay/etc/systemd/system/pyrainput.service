@@ -1,5 +1,5 @@
 [Unit]
-Description=Pyra: система ввода (funkeymonkey + pyrainput) — набы как мышь, слой Fn, геймпад
+Description=Pyra: система ввода (funkeymonkey + pyrainput) — набы как мышь, слой Fn, геймпад; какой наб что делает — /etc/pyrainput.cfg
 Documentation=https://dev.pyra-handheld.com/packages/funkeymonkey-pyrainput
 
 [Service]
