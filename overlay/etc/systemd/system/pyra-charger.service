@@ -1,0 +1,11 @@
+[Unit]
+Description=Pyra: raise the bq24297 USB input current limit to 1.5 A
+After=sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/pyra-charger-limit.sh
+
+[Install]
+WantedBy=multi-user.target

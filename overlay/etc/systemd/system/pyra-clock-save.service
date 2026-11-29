@@ -1,0 +1,11 @@
+[Unit]
+Description=Pyra: the RTC resets to 2000 at every boot; remember the time at shutdown
+DefaultDependencies=no
+Before=shutdown.target reboot.target halt.target poweroff.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'date +%s > /var/lib/pyra-epoch'
+
+[Install]
+WantedBy=shutdown.target reboot.target halt.target poweroff.target

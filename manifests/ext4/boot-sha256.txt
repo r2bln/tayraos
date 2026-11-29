@@ -1,0 +1,8 @@
+9b87e7278fcb277679e3b63ae4e67db73e48550986a26bdccba26f277f1d940b  ./System.map-5.6.19-daveiii-pyradef-aufs
+400be27e2bd48f22542eea2cb3eb4fc7451a04c1b0aef65c96adf266bf4f2a90  ./System.map-5.6.19-pyradef
+a4884f64636771e367a459a68f8125b9b5f5fb8254efca0a7b4bcdc956888b76  ./config-5.6.19-daveiii-pyradef-aufs
+ae4b9c14bddd881b7757bca49ae46fe2c55787bcbe565a950507ea82c9be6f6b  ./config-5.6.19-pyradef
+a2abcfebba48aaed46d4457a3111cc54d7eddd5b90f1d3de01e4334f91d52846  ./dtb-daveiii/omap5-letux-cortex15-v5.3+pyra-v5.3.dtb
+5cd10e0117a35beadd1eb3193ef6c14039c988477b311780c5e59a439c72562c  ./dtb-pyradef/omap5-letux-cortex15-v5.3+pyra-v5.3.dtb
+5021df5a03d032cfe0a34d2a321c8e16153ab2534d4401688127eecd838b6d8c  ./vmlinuz-5.6.19-daveiii-pyradef-aufs
+1490c380a2323328c5f3c937f065fd2c2b936d3d0e9c8a43ee5448b8e0c9bb12  ./vmlinuz-5.6.19-pyradef

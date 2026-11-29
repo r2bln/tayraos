@@ -1,0 +1,24 @@
+# downloaded inputs and build outputs (refetchable / rebuildable from the locks)
+downloads/
+out/
+*.img
+*.img.sha256
+*.f2fs
+*.ext4
+
+# local secrets: Wi-Fi, passwords, device address, keys (the *.example files are kept)
+secrets/*
+!secrets/*.example
+*.secret
+
+# device state and serial console logs (contain private data)
+state/
+uart/console/
+uart/putmany.log
+
+# python
+__pycache__/
+*.pyc
+
+# repository databases and packages downloaded by tools/repodb.py
+/repo/

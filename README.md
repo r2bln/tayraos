@@ -18,6 +18,16 @@
 
 Early development. Expect breaking changes. Not recommended as a daily driver yet.
 
+What works today (2026-11-29, tested on a Pyra with the CPU board V5.3):
+
+- The base image builds from pinned inputs, boots from the SD card and is verified in QEMU on every change.
+- On the device: current Arch ARM packages with systemd kept at 257 (the last release line that runs on the Pyra's kernel 5.6),
+  XFCE with autologin, Wi-Fi (a hidden SSID included), ssh, Bluetooth, charging from the USB cable, the modem powered on.
+- Not done yet: the desktop stage as part of the image build (it was assembled on the device — see `device/`),
+  audio, suspend, a kernel of our own.
+
+The full record of what was found and fixed on the way is in [docs/history](docs/history/2026-11-29-pyra-arch-report.md) (Russian).
+
 ## Hardware
 
 | Device | Status |
@@ -32,20 +42,48 @@ Early development. Expect breaking changes. Not recommended as a daily driver ye
 2. Write it to a microSD card:
 
    ```sh
-   sudo dd if=tayra-os.img of=/dev/sdX bs=4M status=progress conv=fsync
+   sudo build/write-card.sh /dev/sdX          # checks the card, writes, reads back and compares sha256
    ```
+
+   or plainly `sudo dd if=tayraos-*.img of=/dev/sdX bs=4M status=progress conv=fsync`.
 
 3. Insert the card into the Pyra and boot.
 
 ## Building from source
 
+The build runs in a container. The host needs only `git`, `make`, `python3` and `docker`
+(membership of the `docker` group is enough: no root, nothing installed on the host).
+
 ```sh
-git clone [https://github.com/](https://github.com/)<user>/tayra-os.git
-cd tayra-os
-./build.sh
+git clone https://github.com/r2bln/tayraos.git
+cd tayraos
+./build.sh          # = make image: out/tayraos-<id>-f2fs.img and out/tayraos-<id>-ext4.img
+make test           # cross-compile the test kernels, build the images, boot them in QEMU (t1…t7)
+make verify         # inputs against the lock, images against out/SHA256SUMS
 ```
 
-Requirements: an Arch Linux or Arch ARM environment, `base-devel`, `git`.
+Every input is pinned by hash in `locks/` ([how to refresh](locks/README.md)). The main image has an
+ext4 `/boot` and an f2fs root — the layout of PyraOS; the kernel #1 PyraOS ships forces an f2fs root.
+The backup image is a single ext4 partition.
+
+### Repository layout
+
+```
+build/      fetch.py (inputs by lock), build-rootfs.sh, make-disk.sh, write-card.sh, verify-card.sh
+locks/      inputs.lock.json, packages-<date>.tsv — everything the build takes from outside, by hash
+manifests/  file trees of the last verified build: `make manifests` refreshes them, so any change a
+            rebuild introduces shows up as a diff in review
+overlay/    the configuration of a working Pyra (display, lid, Wi-Fi, charging, modem); templates for secrets
+device/     scripts that run on the device (how the desktop was assembled on 2026-11-29)
+test/qemu/  boot tests of the finished images in QEMU
+uart/       the serial console helper and its protocol test
+tools/      repository/package helpers, ssh and screenshot tools, overlay rendering
+docs/       history: the full report of the first two days
+```
+
+Secrets (Wi-Fi, passwords, the address of your device) never enter git: copy
+`secrets/pyra.env.example` to `secrets/pyra.env` and fill it in; `make apply` renders `overlay/`
+with it and pushes the result onto the Pyra over ssh.
 
 ## Default software
 

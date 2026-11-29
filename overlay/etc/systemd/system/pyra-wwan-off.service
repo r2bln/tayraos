@@ -1,0 +1,12 @@
+[Unit]
+Description=Pyra: power off the LTE modem before shutdown (it is fed independently of the CPU and would drain the battery)
+DefaultDependencies=no
+Conflicts=shutdown.target reboot.target halt.target poweroff.target
+After=shutdown.target reboot.target halt.target poweroff.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rfkill block wwan
+
+[Install]
+WantedBy=shutdown.target reboot.target halt.target poweroff.target

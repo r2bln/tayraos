@@ -1,0 +1,13 @@
+[Unit]
+Description=Pyra: restore the time remembered at last shutdown (until NTP corrects it)
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/pyra-epoch
+After=local-fs.target
+Before=sysinit.target time-set.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '[ -r /var/lib/pyra-epoch ] && date -u -s "@$(( $(cat /var/lib/pyra-epoch) + 5 ))" >/dev/null'
+
+[Install]
+WantedBy=sysinit.target

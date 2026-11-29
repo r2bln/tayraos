@@ -1,0 +1,24 @@
+[connection]
+id=tayraos-wifi
+type=wifi
+interface-name=wlan0
+autoconnect=true
+
+[wifi]
+cloned-mac-address=preserve
+# a hidden SSID is hard for NetworkManager to find; pinning the access point (bssid) makes it work
+# without one. @@OPT:…@@ lines are dropped when the value is empty.
+@@OPT:bssid=@@WIFI_BSSID@@
+hidden=true
+ssid=@@WIFI_SSID_B64@@
+mode=infrastructure
+
+[wifi-security]
+key-mgmt=wpa-psk
+psk=@@WIFI_PSK@@
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto

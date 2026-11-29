@@ -1,0 +1,12 @@
+d 755 0 0 4096 . 
+f 644 0 0 3855591 ./System.map-5.6.19-daveiii-pyradef-aufs 
+f 644 0 0 3849640 ./System.map-5.6.19-pyradef 
+f 644 0 0 188153 ./config-5.6.19-daveiii-pyradef-aufs 
+f 644 0 0 188349 ./config-5.6.19-pyradef 
+d 755 0 0 4096 ./dtb-daveiii 
+f 644 0 0 96086 ./dtb-daveiii/omap5-letux-cortex15-v5.3+pyra-v5.3.dtb 
+d 755 0 0 4096 ./dtb-pyradef 
+f 644 0 0 96082 ./dtb-pyradef/omap5-letux-cortex15-v5.3+pyra-v5.3.dtb 
+d 755 0 0 4096 ./extlinux 
+f 644 0 0 7215000 ./vmlinuz-5.6.19-daveiii-pyradef-aufs 
+f 644 0 0 7192168 ./vmlinuz-5.6.19-pyradef 

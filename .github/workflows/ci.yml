@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Nothing here needs root on the runner or any secret: the base image is public and every
+# input is pinned in locks/. The images themselves (6 GiB each) are too big for artifacts,
+# so CI publishes their checksums, logs and file manifests; the images are built where they
+# are flashed with the same `make image`.
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck, python, overlay templates
+        run: make lint
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build both images and compare with the committed manifests
+        run: make image BUILD_ID=ci-${{ github.sha }} && make verify BUILD_ID=ci-${{ github.sha }}
+      - name: Collect the small evidence
+        run: |
+          mkdir -p evidence/f2fs evidence/ext4
+          cp out/SHA256SUMS evidence/
+          for m in f2fs ext4; do
+            cp out/build/$m/build.log out/build/$m/*-tree.txt out/build/$m/*-sha256.txt out/build/$m/extlinux.conf \
+               out/build/$m/FS-SHA256SUMS out/build/$m/sfdisk-dump.txt evidence/$m/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-evidence
+          path: evidence
+          if-no-files-found: error
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross-compile the test kernels, build the images, boot them in QEMU (t1…t7)
+        run: make test BUILD_ID=ci-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemu-results
+          path: out/qemu/results
+          if-no-files-found: warn
+
+  test-uart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --user pexpect pyserial
+      - name: Serial-console protocol on an emulated console
+        run: make test-uart

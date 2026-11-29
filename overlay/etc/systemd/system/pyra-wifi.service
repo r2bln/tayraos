@@ -1,0 +1,18 @@
+[Unit]
+Description=Pyra: WPA supplicant for wlan0 (драйвер wl18xx показывает интерфейс через 1–2 минуты после старта)
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+# Штатный wpa_supplicant@wlan0.service привязан к устройству sys-subsystem-net-devices-wlan0.device;
+# на Pyra оно появляется через минуту-две после старта (прошивка wl18xx), зависимость не дожидалась.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 180); do [ -e /sys/class/net/wlan0 ] && exit 0; sleep 1; done; echo "wlan0 не появился за 3 минуты"; exit 1'
+ExecStart=/usr/bin/wpa_supplicant -c/etc/wpa_supplicant/wpa_supplicant-wlan0.conf -iwlan0
+Restart=on-failure
+RestartSec=5
+# ожидание интерфейса дольше стандартных 90 с
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

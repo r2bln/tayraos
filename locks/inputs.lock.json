@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "comment": "Every input of the base image, pinned by sha256. Refresh = edit this file in a pull request.",
+  "files": [
+    {
+      "path": "deb/linux-image-5.6.19-daveiii-pyradef-aufs_5.6.19-daveiii-pyradef-aufs-5_armhf.deb",
+      "url": "https://packages.pyra-handheld.com/unstable/linux-image-5.6.19-daveiii-pyradef-aufs_5.6.19-daveiii-pyradef-aufs-5_armhf.deb",
+      "sha256": "2f7200775329786ce23f2ebcfa1df04be3ad2b6cf9790cdd27378e6db0fe950b",
+      "size": 18428460,
+      "comment": "Pyra kernel #1: 5.6.19-daveiii-pyradef-aufs (the line PyraOS ships); its CONFIG_CMDLINE forces rootfstype=f2fs"
+    },
+    {
+      "path": "deb/linux-image-5.6.19-pyradef_5.6.19-pyradef-10_armhf.deb",
+      "url": "https://packages.pyra-handheld.com/bookworm/linux-image-5.6.19-pyradef_5.6.19-pyradef-10_armhf.deb",
+      "sha256": "5ef6ccac6a84c700081cc3c4d3140439210d5dbafbb3c79a52042c79e59e8697",
+      "size": 18431364,
+      "comment": "Pyra kernel #2: 5.6.19-pyradef (newer build; takes the kernel command line from the bootloader)"
+    },
+    {
+      "path": "deb/u-boot-pyra_0.1.5_armhf.deb",
+      "url": "https://packages.pyra-handheld.com/bookworm/u-boot-pyra_0.1.5_armhf.deb",
+      "sha256": "dfcf45398644b8905590db4a9b483cf3989c222d2245930ab5bb2d7b2f93146a",
+      "size": 196964,
+      "comment": "Boot loader: U-Boot 2016.11 for the Pyra (MLO at 128 KiB, u-boot.img at 384 KiB)"
+    },
+    {
+      "path": "kernel/linux-5.6.19.tar.xz",
+      "url": "https://cdn.kernel.org/pub/linux/kernel/v5.x/linux-5.6.19.tar.xz",
+      "sha256": "62532fb257fe98a68601e4ca36bd3d34300b4f26f447bf495df4693442601ee8",
+      "size": 111829024,
+      "comment": "Vanilla kernel.org 5.6.19: cross-compiled for the QEMU boot tests only"
+    }
+  ],
+  "oci_images": [
+    {
+      "path": "snapshot/archlinuxarm-base-20241220",
+      "registry": "ghcr.io",
+      "repository": "menci/archlinuxarm",
+      "reference": "base-20241220.12426491116",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm",
+        "variant": "v7"
+      },
+      "manifest_digest": "sha256:c17dbe2a922990afd221d561e6160c3be6923c44e22d9f5d222bb64ddbcb031d",
+      "config_digest": "sha256:16f36a71b2b5dd80de5f5bc6abafbd887778aafe8cf8f25dc14bd3315b242ad0",
+      "layers": [
+        {
+          "file": "layer0.tar.gz",
+          "digest": "sha256:c5352b451c6d3b29bb83905de9eca0f7404540ae3844b58fa6f185eb2b648807",
+          "size": 196900646
+        },
+        {
+          "file": "layer1.tar.gz",
+          "digest": "sha256:9da42383439d931360d37c38e98c19cb3b89980259dd639fd769f4536caa42cf",
+          "size": 1203811
+        }
+      ],
+      "comment": "Arch ARM rootfs snapshot 2024-12-20 (pacstrap base by GitHub Actions; systemd 257: the last release line that runs on kernel 5.6)"
+    }
+  ]
+}

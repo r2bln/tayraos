@@ -1,0 +1,13 @@
+[Unit]
+Description=Pyra: power on the LTE modem (rfkill wwan); mask this unit to keep it off
+After=sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# модем сидит за USB-хабом; после тёплого рестарта хаб иногда не определяется — вернуть его первым
+ExecStartPre=/usr/local/sbin/pyra-usb-hub-check.sh
+ExecStart=/usr/bin/rfkill unblock wwan
+
+[Install]
+WantedBy=multi-user.target

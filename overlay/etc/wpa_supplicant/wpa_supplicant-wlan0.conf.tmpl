@@ -1,0 +1,13 @@
+# Wi-Fi network of the owner, rendered from local secrets by tools/render-overlay.py:
+# double-at placeholders are substituted there. scan_ssid=1 is needed for a hidden SSID.
+ctrl_interface=/var/run/wpa_supplicant
+ctrl_interface_group=root
+update_config=0
+country=RU
+
+network={
+	ssid="@@WIFI_SSID@@"
+	scan_ssid=1
+	psk="@@WIFI_PSK@@"
+	key_mgmt=WPA-PSK
+}
