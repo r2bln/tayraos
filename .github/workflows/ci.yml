@@ -27,10 +27,25 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Free disk space of the runner
-        run: df -h /
+      - name: Free disk space (a hosted runner starts with about 20 GB)
+        run: |
+          df -h / | tail -1
+          # preinstalled toolchains this build never uses; the runner is thrown away after the job
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h / | tail -1
       - name: Build both images and compare with the committed manifests
-        run: make image KEEP_IMAGES=0 BUILD_ID=ci-${{ github.sha }} && make verify BUILD_ID=ci-${{ github.sha }}
+        run: |
+          mkdir -p out
+          make image KEEP_IMAGES=0 BUILD_ID=ci-${{ github.sha }} 2>&1 | tee out/ci.log
+          make verify BUILD_ID=ci-${{ github.sha }} 2>&1 | tee -a out/ci.log
+      - name: Report the failure as annotations (readable without admin rights)
+        if: failure()
+        run: |
+          mkdir -p out; touch out/ci.log
+          df -h / | tail -1
+          grep -nE 'Error|error:|No space|FAIL|!!|make(\[[0-9]+\])?: \*\*\*|Cannot|cannot|not found|failed|mismatch' out/ci.log \
+            | tail -n 14 | cut -c1-280 | while IFS= read -r l; do echo "::error title=build::$l"; done
       - name: Collect the small evidence
         run: |
           mkdir -p evidence/f2fs evidence/ext4
@@ -50,10 +65,24 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
-      - name: Free disk space of the runner
-        run: df -h /
+      - name: Free disk space (a hosted runner starts with about 20 GB)
+        run: |
+          df -h / | tail -1
+          # preinstalled toolchains this build never uses; the runner is thrown away after the job
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h / | tail -1
       - name: Cross-compile the test kernels, build the images, boot them in QEMU (t1…t7)
-        run: make test BUILD_ID=ci-${{ github.sha }}
+        run: |
+          mkdir -p out
+          make test BUILD_ID=ci-${{ github.sha }} 2>&1 | tee out/ci.log
+      - name: Report the failure as annotations (readable without admin rights)
+        if: failure()
+        run: |
+          mkdir -p out; touch out/ci.log
+          df -h / | tail -1
+          grep -nE 'Error|error:|No space|FAIL|!!|make(\[[0-9]+\])?: \*\*\*|Cannot|cannot|not found|failed|mismatch' out/ci.log \
+            | tail -n 14 | cut -c1-280 | while IFS= read -r l; do echo "::error title=build::$l"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
