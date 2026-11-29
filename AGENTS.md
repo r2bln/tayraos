@@ -1,12 +1,13 @@
 # Agent instructions
 
-## No personal data in this repository — ever
+## No private data in this repository — ever
 
-This repository is public. Nothing that identifies the people behind it or their machines goes
-into it — not into code, comments, docstrings, documentation, commit messages, CI logs or artifacts:
+This repository is public. Names, e-mail addresses and amateur radio call signs are public
+information here: commit under your own name. What must not get in — anything that identifies
+machines and private networks, whether in code, comments, docstrings, documentation, commit
+messages, CI logs or artifacts:
 
-- names, postal and e-mail addresses;
-- account names and nicknames;
+- logins and account names (call signs excepted), postal addresses;
 - machine and host names; addresses of private services (domains, internal Git servers, NAS);
 - IP and MAC addresses of private networks; Wi-Fi names and passwords;
 - passwords, keys and tokens.
@@ -18,13 +19,11 @@ How to keep it that way:
 - In prose and comments write "the build machine", "the device", "the user"; use placeholders
   (`<…>`) or the documentation address ranges (192.0.2.0/24, 198.51.100.0/24, 2001:db8::/32)
   instead of real addresses.
-- `make lint` runs `tools/leak-check.py`: private IP and MAC addresses, e-mail addresses, and the
-  words listed in the git-ignored `secrets/personal-data.txt` (format — in the `.example` next to
-  it). Put your own host names and nicknames there; they must not be written into this repository,
-  not even into the check.
+- `make lint` runs `tools/leak-check.py`: private IP and MAC addresses, and the words listed in the
+  git-ignored `secrets/personal-data.txt` (format — in the `.example` next to it). Put your own
+  host names and logins there; they must not be written into this repository, not even into the
+  check.
 - Read the staged diff and the commit message once more against the list above before committing.
-- Commit under an identity that is meant to be public — the GitHub noreply address, not a personal
-  mailbox.
 - Found something that slipped in: fix the files and say so. Rewriting history is the maintainers'
   decision alone.
 

@@ -7,8 +7,6 @@
 - слова из локального списка secrets/personal-data.txt (в git не входит; формат — в .example
   рядом с ним): имена машин, ники, домены. Перечислять их в самом репозитории нельзя — поэтому
   проверка берёт их только из локального файла;
-- автор коммитов: если в этом репозитории задан `git config user.email` и это не noreply-адрес
-  GitHub — личная почта уйдёт в авторы коммитов публичной истории.
 
     tools/leak-check.py            все отслеживаемые и новые неигнорируемые файлы
     tools/leak-check.py ФАЙЛ…      только эти файлы
@@ -60,12 +58,6 @@ def files_of(args):
     return [os.path.join(ROOT, p.decode()) for p in out.split(b"\0") if p]
 
 
-def git_identity():
-    """Адрес, под которым этот репозиторий коммитит, или None, если он не задан."""
-    r = subprocess.run(["git", "-C", ROOT, "config", "--get", "user.email"], capture_output=True, text=True)
-    return r.stdout.strip() or None
-
-
 def main():
     hits, words_ = [], words()
     for path in files_of(sys.argv[1:]):
@@ -85,14 +77,10 @@ def main():
                     next((w for w, r in words_ if r.search(line)), None)
             if kind and not (rel == SELF and kind in ("IP", "MAC")):    # в самой проверке диапазоны и записаны
                 hits.append("%s:%d: %s" % (rel, n, kind))
-    mail = git_identity()
-    if mail and not mail.endswith("@users.noreply.github.com"):
-        hits.append("git config user.email в этом репозитории — не noreply-адрес GitHub: личная почта "
-                    "попадёт в авторы коммитов (git config user.email <аккаунт>@users.noreply.github.com)")
     for h in hits[:60]:
         print("  " + h)
     if hits:
-        print("!! личные данные: %d замечаний (AGENTS.md: «No personal data in this repository»)" % len(hits))
+        print("!! личные данные: %d замечаний (AGENTS.md: «No private data in this repository»)" % len(hits))
     else:
         print("личных данных не найдено (%d слов в локальном списке)" % len(words_))
     return 1 if hits else 0
