@@ -23,7 +23,10 @@ What works today (2026-11-29, tested on a Pyra with the CPU board V5.3):
 - The base image builds from pinned inputs, boots from the SD card and is verified in QEMU on every change.
 - On the device: current Arch ARM packages with systemd kept at 257 (the last release line that runs on the Pyra's kernel 5.6),
   XFCE with autologin, Wi-Fi (a hidden SSID included), ssh, Bluetooth, charging from the USB cable, the modem powered on.
+- Nubs as a mouse: the Pyra input daemon (funkeymonkey + pyrainput) is built from the upstream sources, pinned by commit,
+  into Arch packages that install byte-identical on every build. Left nub moves the pointer; the right one clicks and scrolls.
 - Not done yet: the desktop stage as part of the image build (it was assembled on the device — see `device/`),
+  the keyboard layers of PyraOS (its daemon expects other key codes than the kernel 5.6.19 emits),
   audio, suspend, a kernel of our own.
 
 The full record of what was found and fixed on the way is in [docs/history](docs/history/2026-11-29-pyra-arch-report.md) (Russian).
@@ -62,6 +65,15 @@ make test           # cross-compile the test kernels, build the images, boot the
 make verify         # inputs against the lock, images against out/SHA256SUMS
 ```
 
+What the Arch ARM repositories lack is built from source the same way — pinned sources, the same
+container, packages that come out byte-identical:
+
+```sh
+make packages       # out/packages/*.pkg.tar.zst: funkeymonkey, funkeymonkey-pyrainput (the input daemon)
+make install        # push them onto the running Pyra and install with pacman -U
+make test-input     # on the running Pyra: an emulated nub through the daemon to the X pointer
+```
+
 Every input is pinned by hash in `locks/` ([how to refresh](locks/README.md)). The main image has an
 ext4 `/boot` and an f2fs root — the layout of PyraOS; the kernel #1 PyraOS ships forces an f2fs root.
 The backup image is a single ext4 partition.
@@ -69,13 +81,15 @@ The backup image is a single ext4 partition.
 ### Repository layout
 
 ```
-build/      fetch.py (inputs by lock), build-rootfs.sh, make-disk.sh, write-card.sh, verify-card.sh
+build/      fetch.py (inputs by lock), build-rootfs.sh, make-disk.sh, write-card.sh, verify-card.sh,
+            build-packages.sh (what is built from source: the input daemon)
 locks/      inputs.lock.json, packages-<date>.tsv — everything the build takes from outside, by hash
-manifests/  file trees of the last verified build: `make manifests` refreshes them, so any change a
-            rebuild introduces shows up as a diff in review
-overlay/    the configuration of a working Pyra (display, lid, Wi-Fi, charging, modem); templates for secrets
+manifests/  file trees of the last verified build and the checksums of the built packages:
+            `make manifests` refreshes them, so any change a rebuild introduces shows up as a diff in review
+overlay/    the configuration of a working Pyra (display, lid, Wi-Fi, charging, modem, nubs); templates for secrets
 device/     scripts that run on the device (how the desktop was assembled on 2026-11-29)
 test/qemu/  boot tests of the finished images in QEMU
+test/input/ the input daemon on the real device: an emulated nub must move the X pointer
 uart/       the serial console helper and its protocol test
 tools/      repository/package helpers, ssh and screenshot tools, overlay rendering
 docs/       history: the full report of the first two days

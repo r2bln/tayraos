@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Собрать маленький Arch-пакет вручную (без makepkg):    mkpkg.py ВЫХОД.pkg.tar.zst --name ИМЯ --ver ВЕР
-    [--desc ТЕКСТ] [--depend СПЕК]... [--provides СПЕК]... ФАЙЛ[:ПУТЬ_В_ПАКЕТЕ]...
+    [--desc ТЕКСТ] [--license ЛИЦЕНЦИЯ] [--url АДРЕС] [--depend СПЕК]... [--provides СПЕК]... ФАЙЛ[:ПУТЬ_В_ПАКЕТЕ]...
 
-Формат повторяет то, что выдаёт makepkg (.PKGINFO, .MTREE, файлы). Так сделан openssl3-compat."""
+Формат повторяет то, что выдаёт makepkg (.PKGINFO, .MTREE, файлы). Так сделан openssl3-compat и пакеты
+из build/build-packages.sh. Дата пакета — текущая, а при заданном SOURCE_DATE_EPOCH — эта (сборки совпадают байт в байт)."""
 import argparse, gzip, hashlib, io, os, subprocess, tarfile, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("out"); ap.add_argument("--name", required=True); ap.add_argument("--ver", required=True)
-ap.add_argument("--desc", default=""); ap.add_argument("--depend", action="append", default=[])
-ap.add_argument("--provides", action="append", default=[])
+ap.add_argument("--desc", default=""); ap.add_argument("--license", default="custom:none")
+ap.add_argument("--url", default="")
+ap.add_argument("--depend", action="append", default=[]); ap.add_argument("--provides", action="append", default=[])
 ap.add_argument("files", nargs="+")
 a = ap.parse_args()
 
@@ -19,10 +21,10 @@ for spec in a.files:
     st = os.stat(src)
     members.append((dst, open(src, "rb").read(), st.st_mode & 0o777))
 size = sum(len(m[1]) for m in members)
-now = int(time.time())
+now = int(os.environ.get("SOURCE_DATE_EPOCH", time.time()))
 info = ["pkgname = %s" % a.name, "pkgbase = %s" % a.name, "pkgver = %s" % a.ver, "pkgdesc = %s" % a.desc,
-        "url = ", "builddate = %d" % now, "packager = Pyra Arch <pyra@localhost>", "size = %d" % size,
-        "arch = armv7h", "license = custom:none"]
+        "url = %s" % a.url, "builddate = %d" % now, "packager = Pyra Arch <pyra@localhost>", "size = %d" % size,
+        "arch = armv7h", "license = %s" % a.license]
 info += ["depend = %s" % d for d in a.depend]
 info += ["provides = %s" % p for p in a.provides]
 allm = [(".PKGINFO", ("\n".join(info) + "\n").encode(), 0o644)] + members

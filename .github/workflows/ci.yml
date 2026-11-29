@@ -97,3 +97,29 @@ jobs:
       - run: python3 -m pip install --user pexpect pyserial
       - name: Serial-console protocol on an emulated console
         run: make test-uart
+
+  # The packages built from source (the Pyra input daemon). The same locked sources in the same
+  # container give the same bytes: they are compared with the committed checksums, so a changed
+  # toolchain shows up here before it reaches a device.
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the packages and compare them with manifests/packages.sha256
+        run: |
+          mkdir -p out
+          make packages 2>&1 | tee out/ci.log
+          (cd out/packages && sha256sum -c --strict ../../manifests/packages.sha256) 2>&1 | tee -a out/ci.log
+      - name: Report the failure as annotations (readable without admin rights)
+        if: failure()
+        run: |
+          mkdir -p out; touch out/ci.log
+          grep -nE 'Error|error:|FAIL|!!|make(\[[0-9]+\])?: \*\*\*|Cannot|cannot|not found|failed|mismatch|No such' out/ci.log \
+            | tail -n 14 | cut -c1-280 | while IFS= read -r l; do echo "::error title=packages::$l"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packages
+          path: out/packages/
+          if-no-files-found: warn

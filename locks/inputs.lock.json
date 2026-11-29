@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "comment": "Every input of the base image, pinned by sha256. Refresh = edit this file in a pull request.",
+  "comment": "Every input of the base image: files pinned by sha256, the OCI image by digest, git repositories by commit. Refresh = edit this file in a pull request.",
   "files": [
     {
       "path": "deb/linux-image-5.6.19-daveiii-pyradef-aufs_5.6.19-daveiii-pyradef-aufs-5_armhf.deb",
@@ -57,6 +57,20 @@
         }
       ],
       "comment": "Arch ARM rootfs snapshot 2024-12-20 (pacstrap base by GitHub Actions; systemd 257: the last release line that runs on kernel 5.6)"
+    }
+  ],
+  "git": [
+    {
+      "path": "git/funkeymonkey",
+      "url": "https://dev.pyra-handheld.com/packages/funkeymonkey.git",
+      "commit": "a0520aeaeebc9d0e9f1a594d58fa8f1d54051fd6",
+      "comment": "funkeymonkey 0.1.2: the evdev/uinput daemon (bookworm branch); the input system of PyraOS is its plugin"
+    },
+    {
+      "path": "git/funkeymonkey-pyrainput",
+      "url": "https://dev.pyra-handheld.com/packages/funkeymonkey-pyrainput.git",
+      "commit": "a24b82fdb8d1041ae43358f892989362e3ebcf45",
+      "comment": "funkeymonkey-pyrainput 0.1.19: nubs as a mouse, keyboard layers, virtual gamepad (bookworm branch)"
     }
   ]
 }

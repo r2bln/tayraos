@@ -22,3 +22,6 @@ __pycache__/
 
 # repository databases and packages downloaded by tools/repodb.py
 /repo/
+
+# a Debian mirror that is reachable from containers on this host (Makefile: APT_MIRROR)
+/.apt-mirror

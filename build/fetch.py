@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fetch — or only verify — the pinned inputs of the build. Nothing downloaded is ever executed:
-this is GET plus sha256, and every expected digest comes from the lock, never from the network.
+this is GET plus sha256, an OCI registry pulled by digest and `git fetch` checked out at a pinned
+commit; every expected digest comes from the lock, never from the network.
 
     build/fetch.py                        download what is missing or differs, then verify everything
     build/fetch.py --verify               only verify: fail if an input is missing or differs
@@ -14,6 +15,8 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -43,6 +46,64 @@ def sha256_file(path):
             if not b:
                 return h.hexdigest()
             h.update(b)
+
+
+def git(repo, *args):
+    """git в репозитории из downloads/; стандартный вывод последней команды — строка. Каталог
+    принадлежит пользователю хоста, а в контейнере скрипт работает от root — без safe.directory
+    git откажется его читать."""
+    try:
+        r = subprocess.run(["git", "-c", "safe.directory=*", "-C", repo] + list(args),
+                           capture_output=True, text=True)
+    except OSError as e:
+        raise Fail("git: %s" % e)
+    if r.returncode:
+        raise Fail("git %s: %s" % (" ".join(args), r.stderr.strip()[-300:]))
+    return r.stdout.strip()
+
+
+def fetch_git(entry, force):
+    """Клонировать репозиторий из замка и переключиться на его коммит. Идентификатор коммита сам по себе
+    контрольная сумма: он считается по всему дереву и всей истории до него. Клонируется только
+    транспорт git — ни хуков, ни настроек репозитория в клон не попадает."""
+    # путь берётся из замка; rmtree ниже обязан остаться внутри downloads/
+    repo = os.path.join(os.path.realpath(DOWNLOADS), entry["path"])
+    if not os.path.realpath(repo).startswith(os.path.realpath(DOWNLOADS) + os.sep):
+        raise Fail("path outside downloads/: %s" % entry["path"])
+    commit = entry["commit"]
+    present = os.path.isdir(os.path.join(repo, ".git"))
+    if not force and present and git(repo, "rev-parse", "HEAD") == commit \
+            and not git(repo, "status", "--porcelain"):
+        return "ok"
+    if force or not present:
+        print("clone %s" % entry["path"], flush=True)
+        shutil.rmtree(repo, ignore_errors=True)
+        os.makedirs(repo)
+        git(repo, "init", "-q")
+        git(repo, "remote", "add", "origin", entry["url"])
+    if present:
+        print("fetch %s" % entry["path"], flush=True)
+    git(repo, "fetch", "-q", "--prune", "origin",
+        "+refs/heads/*:refs/remotes/origin/*", "+refs/tags/*:refs/tags/*")
+    git(repo, "reset", "-q", "--hard")             # только внутри downloads/: своё рабочее дерево
+    git(repo, "clean", "-qfd")
+    git(repo, "checkout", "-q", "--detach", commit)
+    got = git(repo, "rev-parse", "HEAD")
+    if got != commit:
+        raise Fail("commit %s, the lock says %s (%s)" % (got, commit, entry["url"]))
+    return "fetched"
+
+
+def verify_git(entry):
+    """Рабочее дерево на месте, HEAD — коммит из замка, локальных отличий нет."""
+    repo = os.path.join(DOWNLOADS, entry["path"])
+    if not os.path.isdir(os.path.join(repo, ".git")):
+        raise Fail("missing: %s" % entry["path"])
+    got = git(repo, "rev-parse", "HEAD")
+    if got != entry["commit"]:
+        raise Fail("checked out at %s, the lock says %s: %s" % (got, entry["commit"], entry["path"]))
+    if git(repo, "status", "--porcelain"):
+        raise Fail("working tree differs from the commit: %s" % entry["path"])
 
 
 def check(path, digest, size=None):
@@ -185,6 +246,12 @@ def main():
                 stats["ok"] += 1
             else:
                 stats[fetch_oci(img, a.force)] += 1
+        for e in lock.get("git", []):
+            if a.verify:
+                verify_git(e)
+                stats["ok"] += 1
+            else:
+                stats[fetch_git(e, a.force)] += 1
         if a.packages:
             if a.verify:
                 raise Fail("--verify does not check --packages yet; run without --verify")
