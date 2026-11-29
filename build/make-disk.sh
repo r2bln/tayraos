@@ -57,6 +57,6 @@ done
 # между загрузчиком и первым разделом и внутри области загрузчика всё остальное — нули
 echo "-- нули в 0..128К: $(dd if="$IMG" bs=128K skip=0 count=1 status=none | tr -d '\0' | wc -c) Б не-ноль; в 714К..1М: $(dd if="$IMG" bs=1K skip=714 count=310 status=none | tr -d '\0' | wc -c) Б не-ноль"
 echo "== 5. sha256"
-sha256sum "$IMG" | tee "$IMG.sha256"
+(cd "$(dirname "$IMG")" && sha256sum "$(basename "$IMG")" | tee "$(basename "$IMG").sha256")
 chown "${HOST_UID:-1000}:${HOST_GID:-1000}" "$IMG" "$IMG.sha256" "$SRC" 2>/dev/null || true
 ls -la "$IMG"

@@ -12,7 +12,8 @@ concurrency:
 # Nothing here needs root on the runner or any secret: the base image is public and every
 # input is pinned in locks/. The images themselves (6 GiB each) are too big for artifacts,
 # so CI publishes their checksums, logs and file manifests; the images are built where they
-# are flashed with the same `make image`.
+# are flashed with the same `make image`. A hosted runner has about 20 GB free: the build
+# removes what it no longer needs as it goes.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -26,8 +27,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space of the runner
+        run: df -h /
       - name: Build both images and compare with the committed manifests
-        run: make image BUILD_ID=ci-${{ github.sha }} && make verify BUILD_ID=ci-${{ github.sha }}
+        run: make image KEEP_IMAGES=0 BUILD_ID=ci-${{ github.sha }} && make verify BUILD_ID=ci-${{ github.sha }}
       - name: Collect the small evidence
         run: |
           mkdir -p evidence/f2fs evidence/ext4
@@ -47,6 +50,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space of the runner
+        run: df -h /
       - name: Cross-compile the test kernels, build the images, boot them in QEMU (t1…t7)
         run: make test BUILD_ID=ci-${{ github.sha }}
       - uses: actions/upload-artifact@v4

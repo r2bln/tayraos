@@ -35,16 +35,25 @@ env:
 fetch:
 	python3 build/fetch.py
 
+# One layout at a time, and the partition images of a layout are removed as soon as its disk
+# image is assembled: a hosted CI runner has about 20 GB free, and keeping everything needs 24.
+# KEEP_IMAGES=0 (meant for CI, which only publishes checksums and manifests) removes each disk
+# image right after its sha256 is taken.
+MODES ?= f2fs ext4
+KEEP_IMAGES ?= 1
 image: env fetch
 	@mkdir -p out
 	@# a failed build leaves root-owned files behind: hand them back before removing
 	@$(RUN) $(IMAGE) chown -R $(shell id -u):$(shell id -g) /w/out 2>/dev/null || true
-	@rm -rf out/build out/tayraos-$(BUILD_ID)-*.img out/tayraos-$(BUILD_ID)-*.img.sha256
-	$(RUN) -e MODE=f2fs $(IMAGE) bash /w/build/build-rootfs.sh
-	$(RUN) -e MODE=ext4 $(IMAGE) bash /w/build/build-rootfs.sh
-	$(RUN) $(IMAGE) bash /w/build/make-disk.sh f2fs
-	$(RUN) $(IMAGE) bash /w/build/make-disk.sh ext4
-	cd out && sha256sum tayraos-*.img > SHA256SUMS && cat SHA256SUMS
+	@rm -rf out/build out/*.img out/*.img.sha256 out/SHA256SUMS
+	@set -e; for m in $(MODES); do \
+		echo "=== $$m: rootfs"; $(RUN) -e MODE=$$m $(IMAGE) bash /w/build/build-rootfs.sh; \
+		echo "=== $$m: disk image"; $(RUN) $(IMAGE) bash /w/build/make-disk.sh $$m; \
+		rm -f out/build/$$m/rootfs.f2fs out/build/$$m/rootfs.ext4 out/build/$$m/boot.ext4; \
+		[ "$(KEEP_IMAGES)" = 1 ] || rm -f out/tayraos-$(BUILD_ID)-$$m.img; \
+		echo "=== $$m: done, free space on the build disk:"; df -h out | tail -1; \
+	done
+	cd out && cat tayraos-*.img.sha256 > SHA256SUMS && cat SHA256SUMS
 
 manifests: image
 	@mkdir -p manifests/f2fs manifests/ext4
@@ -70,8 +79,12 @@ lint:
 # `make manifests` when a change is intended). The build-info file carries the build date.
 verify:
 	python3 build/fetch.py --verify
-	cd out && sha256sum -c --strict SHA256SUMS
-	@for m in f2fs ext4; do for f in rootfs-tree.txt boot-tree.txt rootfs-sha256.txt boot-sha256.txt; do \
+	@# images that the build kept (KEEP_IMAGES=0 drops them after checksumming)
+	@cd out && while read -r sum file; do \
+		if [ -f "$$file" ]; then echo "$$sum  $$file" | sha256sum -c --strict -; \
+		else echo "$$file: образ не сохранён (KEEP_IMAGES=0), сверка пропущена"; fi; \
+	done < SHA256SUMS
+	@for m in $(MODES); do for f in rootfs-tree.txt boot-tree.txt rootfs-sha256.txt boot-sha256.txt; do \
 		if [ -f manifests/$$m/$$f ] && [ -f out/build/$$m/$$f ]; then \
 			python3 tools/compare-trees.py manifests/$$m/$$f out/build/$$m/$$f \
 				--ignore '(pyra-arch|tayraos)-build-info$$' || exit 1; \
